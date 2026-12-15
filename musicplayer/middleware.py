@@ -1,6 +1,20 @@
-import jwt
 from django.conf import settings
 from django.shortcuts import redirect
+from django.utils.deprecation import MiddlewareMixin
+import jwt
+from django.conf import settings
+from jwt.exceptions import ExpiredSignatureError, InvalidTokenError
+from django.shortcuts import redirect
+
+class SelectiveAppendSlashMiddleware(MiddlewareMixin):
+    def process_request(self, request):
+        # Define which paths should auto-append slash
+        urls_with_slash = ["/route1"]
+
+        if request.path in urls_with_slash and not request.path.endswith("/"):
+            return redirect(f"{request.path}/")
+        
+        return None
 
 class JWTAuthenticationMiddleware:
     def __init__(self, get_response):
@@ -20,7 +34,7 @@ class JWTAuthenticationMiddleware:
             payload = jwt.decode(token, settings.SECRET_KEY, algorithms=['HS256'])
             request.user_id = payload.get('user_id')
             request.user_email = payload.get('email')
-        except jwt.ExpiredSignatureError:
+        except (ExpiredSignatureError, InvalidTokenError):
             return redirect('login')
-        except jwt.InvalidTokenError:
-            return redirect('login')
+
+        return self.get_response(request)
